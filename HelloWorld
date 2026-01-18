@@ -1,0 +1,48 @@
+from langchain_community.llms import HuggingFacePipeline
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, pipeline
+
+# Load model and tokenizer
+model_name = "google/flan-t5-small"  # small model for testing
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+
+# Create a text generation pipeline
+pipe = pipeline(
+    "text2text-generation",
+    model=model,
+    tokenizer=tokenizer,
+    max_new_tokens=50
+)
+
+# Wrap with LangChain
+llm = HuggingFacePipeline(pipeline=pipe)
+
+from langchain_community.embeddings import HuggingFaceEmbeddings
+
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+
+from langchain_community.vectorstores import FAISS
+
+# Example documents
+docs = [
+    "LangChain is a framework for building LLM applications.",
+    "Hugging Face provides open-source models for NLP tasks.",
+    "RAG stands for Retrieval-Augmented Generation.",
+    "This is a test statement"
+]
+
+# Convert to embeddings and store in FAISS
+vectorstore = FAISS.from_texts(docs, embeddings)
+
+from langchain_classic.chains import RetrievalQA
+
+qa = RetrievalQA.from_chain_type(
+    llm=llm,
+    chain_type="stuff",
+    retriever=vectorstore.as_retriever()
+)
+
+# Ask a question
+query = "What does RAG stand for?"
+answer = qa.run(query)
+print(answer)
